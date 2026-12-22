@@ -19,6 +19,7 @@
       ],
     },
     { "kind": "folder", "path": "PrepList", "target-membership": [ "PrepList" ] },
+    { "path": ".gitignore", "target-membership": [ "PrepList/resources" ] },
   ],
   "targets": [
     {
