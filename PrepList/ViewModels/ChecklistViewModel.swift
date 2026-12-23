@@ -53,18 +53,23 @@ final class ChecklistViewModel{
         }
     }
     
-    func groupedItems(from items: [ChecklistItem]) -> [(category: ItemCategory, items: [ChecklistItem])]{
+    func groupedItems(from items: [ChecklistItem]) -> [(category: ItemCategory, items: [ChecklistItem])] {
         let filtered = filteredItems(form: items)
         let grouped = Dictionary(grouping: filtered, by: \.category)
-        
-        return ItemCategory.allCases.compactMap{category in
-            guard let categoryItems = grouped[category], !categoryItems.isEmpty else{
+
+        return ItemCategory.allCases.compactMap { category in
+            guard let categoryItems = grouped[category], !categoryItems.isEmpty else {
                 return nil
             }
-            
-            let sorted = categoryItems.sorted { $0.createdAt < $1.createdAt }
+
+            let sorted = categoryItems.sorted { first, second in
+                if first.isCompleted != second.isCompleted {
+                    return !first.isCompleted
+                }
+                return first.createdAt < second.createdAt
+            }
+
             return (category: category, items: sorted)
         }
-        
     }
 }

@@ -4,7 +4,7 @@ import SwiftData
 @main struct MyApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView().preferredColorScheme(.light)
         }
         .modelContainer(for: ChecklistItem.self)
     }
