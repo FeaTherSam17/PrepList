@@ -21,13 +21,18 @@ struct ContentView: View {
 
         let completed = viewModel.completedCount(in: items)
         let progress = viewModel.progress(in: items)
-        let percentage = Int((progress * 100).rounded())
         let groupedSections = viewModel.groupedItems(from: items)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 headerSection
-                progressCard(completed: completed, total: items.count, progress: progress, percentage: percentage)
+
+                ProgressCardView(
+                    completed: completed,
+                    total: items.count,
+                    progress: progress
+                )
+
                 addItemCard
                 filterPills
                 searchField(text: $viewModel.searchText)
@@ -46,7 +51,24 @@ struct ContentView: View {
                     )
                 } else {
                     ForEach(groupedSections, id: \.category) { group in
-                        categoryCard(category: group.category, categoryItems: group.items)
+                        CategoryCardView(
+                            category: group.category,
+                            items: group.items,
+                            completedCount: viewModel.completedCount(in: group.items),
+                            onToggle: { item in
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    item.isCompleted.toggle()
+                                }
+                            },
+                            onEdit: { item in
+                                itemToEdit = item
+                            },
+                            onDelete: { item in
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    modelContext.delete(item)
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -61,8 +83,6 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Subvistas
-
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("PrepList")
@@ -73,40 +93,6 @@ struct ContentView: View {
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.secondaryText)
         }
-    }
-
-    private func progressCard(completed: Int, total: Int, progress: Double, percentage: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(completed) de \(total) listos")
-                    .font(AppTheme.heading(size: 19))
-                    .foregroundStyle(AppTheme.primaryNavy)
-                Spacer()
-                Text("\(percentage)%")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.primaryNavy)
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(AppTheme.progressTrack)
-
-                    Capsule()
-                        .fill(AppTheme.sageGreen)
-                        .frame(width: geo.size.width * progress)
-                        .animation(.easeInOut(duration: 0.25), value: progress)
-                }
-            }
-            .frame(height: 10)
-        }
-        .padding(16)
-        .background(AppTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(AppTheme.border, lineWidth: 1)
-        )
     }
 
     private var addItemCard: some View {
@@ -124,36 +110,7 @@ struct ContentView: View {
                     .styledInputField()
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Categoría")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.primaryNavy)
-
-                Menu {
-                    ForEach(ItemCategory.allCases) { option in
-                        Button(option.rawValue) {
-                            newCategory = option
-                        }
-                    }
-                } label: {
-                    HStack {
-                        Text(newCategory.rawValue)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.secondaryText)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(AppTheme.inputBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(AppTheme.border, lineWidth: 1)
-                    )
-                }
-            }
+            CategoryPickerField(selection: $newCategory)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Nota (opcional)")
@@ -182,13 +139,7 @@ struct ContentView: View {
             .disabled(!canAddItem)
             .opacity(canAddItem ? 1 : 0.6)
         }
-        .padding(18)
-        .background(AppTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(AppTheme.border, lineWidth: 1)
-        )
+        .cardStyle()
     }
 
     private var filterPills: some View {
@@ -244,107 +195,6 @@ struct ContentView: View {
         )
     }
 
-    private func categoryCard(category: ItemCategory, categoryItems: [ChecklistItem]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(category.rawValue)
-                    .font(AppTheme.heading(size: 26))
-                    .foregroundStyle(AppTheme.primaryNavy)
-                Spacer()
-                Text("\(viewModel.completedCount(in: categoryItems))/\(categoryItems.count)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(AppTheme.secondaryText)
-            }
-            .padding(.horizontal, 4)
-
-            VStack(spacing: 0) {
-                ForEach(Array(categoryItems.enumerated()), id: \.element.id) { index, item in
-                    itemRow(for: item)
-
-                    if index < categoryItems.count - 1 {
-                        Rectangle()
-                            .fill(AppTheme.divider)
-                            .frame(height: 1)
-                            .padding(.horizontal, 14)
-                    }
-                }
-            }
-            .background(AppTheme.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(AppTheme.border, lineWidth: 1)
-            )
-        }
-    }
-
-    private func itemRow(for item: ChecklistItem) -> some View {
-        HStack(spacing: 14) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    item.isCompleted.toggle()
-                }
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(item.isCompleted ? AppTheme.sageGreen : AppTheme.uncheckedFill)
-                        .frame(width: 28, height: 28)
-                        .overlay(
-                            Circle()
-                                .stroke(item.isCompleted ? Color.clear : AppTheme.uncheckedBorder, lineWidth: 1.2)
-                        )
-
-                    if item.isCompleted {
-                        Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.body)
-                    .foregroundStyle(item.isCompleted ? AppTheme.completedText : .primary)
-                    .strikethrough(item.isCompleted, color: AppTheme.completedText)
-
-                if let note = item.note {
-                    Text(note)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.secondaryText)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: 14) {
-                Button {
-                    itemToEdit = item
-                } label: {
-                    Image(systemName: "pencil")
-                        .font(.subheadline)
-                        .foregroundStyle(AppTheme.secondaryText)
-                        .padding(4)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        modelContext.delete(item)
-                    }
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.subheadline)
-                        .foregroundStyle(AppTheme.secondaryText)
-                        .padding(4)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-    }
-
     private func emptyStateCard(icon: String, title: String, message: String) -> some View {
         VStack(spacing: 8) {
             Image(systemName: icon)
@@ -359,16 +209,8 @@ struct ContentView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(24)
-        .background(AppTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(AppTheme.border, lineWidth: 1)
-        )
+        .cardStyle(padding: 24)
     }
-
-    // MARK: - Acciones
 
     private func addItem() {
         let cleanTitle = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -388,21 +230,6 @@ struct ContentView: View {
 
         newTitle = ""
         newNote = ""
-    }
-}
-
-private extension View {
-    func styledInputField() -> some View {
-        self
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(AppTheme.inputBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(AppTheme.border, lineWidth: 1)
-            )
     }
 }
 

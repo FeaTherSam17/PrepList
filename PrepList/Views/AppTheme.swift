@@ -58,4 +58,18 @@ extension View {
                     .stroke(AppTheme.border, lineWidth: 1)
             )
     }
+    
+    func cardStyle(padding: CGFloat = 18) -> some View {
+            self
+                .padding(padding)
+                .background(AppTheme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(AppTheme.border, lineWidth: 1)
+                )
+        }
+    
 }
+
+
